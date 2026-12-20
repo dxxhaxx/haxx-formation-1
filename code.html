@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entre ton code | HAXX</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+main{min-height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:560px}
+h1{font-size:clamp(2.2rem,8vw,3.5rem);letter-spacing:-.02em;margin-bottom:1rem;text-shadow:0 0 40px #7C3AED88}
+p{font-size:1.15rem;margin:0 0 1.5rem}
+form{display:flex;gap:.5rem;flex-wrap:wrap}
+input{flex:1;min-width:200px}
+#msg{min-height:1.5rem;margin-top:1rem;color:#C4B5FD}
+a.out{margin-top:2rem;color:#A59FBF}
+</style></head>
+<body><main class="wrap">
+  <h1 id="hello">Salut</h1>
+  <p>Entre ton code pour accéder à la formation. Un code gratuit ouvre la partie gratuite, un code complet ouvre toute la formation.</p>
+  <form id="f"><input id="code" placeholder="Ton code" autocomplete="off" required><button class="btn" type="submit">Valider</button></form>
+  <p id="msg" role="status"></p>
+  <a class="out" href="/api/logout">Se déconnecter</a>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+fetch("/api/me").then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+  if (d.level) return location.replace("/formation.html");
+  $("hello").textContent = "Salut " + d.name;
+}).catch(() => location.replace("/"));
+$("f").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await fetch("/api/redeem", {method:"POST", body:JSON.stringify({code:$("code").value})});
+  const d = await r.json();
+  if (r.ok) location.replace("/formation.html"); else $("msg").textContent = d.error;
+};
+</script></body></html>

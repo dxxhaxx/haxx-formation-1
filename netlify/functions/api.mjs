@@ -50,7 +50,7 @@ export default async (req) => {
     const p = Buffer.from(JSON.stringify({
       id: u.id, name: u.global_name || u.username, exp: Date.now() + 30 * 864e5 })).toString("base64url");
     return new Response(null, { status: 302, headers: new Headers([
-      ["location", "/formation.html"],
+      ["location", "/code.html"],
       ["set-cookie", cookie("session", `${p}.${sign(p)}`, 30 * 86400)],
       ["set-cookie", cookie("oauth_state", "", 0)] ]) });
   }
@@ -61,9 +61,10 @@ export default async (req) => {
   const s = readSession(req);
   if (!s) return json({ error: "non connecté" }, 401);
   const store = getStore("users");
-  const user = (await store.get(s.id, { type: "json" })) || { paid: false, done: [], last: null, tries: 0 };
+  const user = (await store.get(s.id, { type: "json" })) || { paid: false, level: null, done: [], last: null, tries: 0 };
 
-  if (route === "me") return json({ name: s.name, paid: user.paid, done: user.done, last: user.last });
+  const level = user.paid ? "paid" : user.level || null;
+  if (route === "me") return json({ name: s.name, level, done: user.done, last: user.last });
 
   if (route === "progress" && req.method === "POST") {
     const b = await req.json();
@@ -76,10 +77,16 @@ export default async (req) => {
   if (route === "redeem" && req.method === "POST") {
     if (user.tries >= 10) return json({ error: "Trop d'essais. Contacte HAXX sur Discord." }, 429);
     const { code } = await req.json();
-    const valid = (process.env.ACCESS_CODES || "").split(",").map((c) => c.trim().toLowerCase()).filter(Boolean);
-    if (valid.includes(String(code || "").trim().toLowerCase())) {
-      user.paid = true; user.tries = 0; await store.setJSON(s.id, user);
-      return json({ ok: true });
+    const list = (v) => (v || "").split(",").map((c) => c.trim().toLowerCase()).filter(Boolean);
+    const c = String(code || "").trim().toLowerCase();
+    if (c && list(process.env.ACCESS_CODES).includes(c)) {
+      user.paid = true; user.level = "paid"; user.tries = 0; await store.setJSON(s.id, user);
+      return json({ ok: true, level: "paid" });
+    }
+    if (c && list(process.env.FREE_CODES || "HAXX-FREE").includes(c)) {
+      if (!user.paid) user.level = "free";
+      user.tries = 0; await store.setJSON(s.id, user);
+      return json({ ok: true, level: user.paid ? "paid" : "free" });
     }
     user.tries += 1; await store.setJSON(s.id, user);
     return json({ error: "Code incorrect." }, 403);
