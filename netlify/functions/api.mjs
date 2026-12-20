@@ -104,6 +104,75 @@ export default async (req) => {
     user.tries = 0; await save(); return json({ ok: true, level: user.paid ? "paid" : "free" });
   }
 
+
+  // ---------- Ressources et support ----------
+  const resMeta = getStore("resources"), resFiles = getStore("resourcefiles"), threads = getStore("threads");
+  const mayLevel = (lv) => isAdmin || level === "paid" || (level === "free" && lv === "free");
+  const okId = (v) => /^[a-z0-9]{6,24}$/.test(String(v || ""));
+  const newId = () => Date.now().toString(36) + crypto.randomBytes(3).toString("hex");
+  const mayUse = !!level || isAdmin;
+  const visible = (t) => isAdmin || !t.private || t.authorId === s.id;
+  const readAll = async (st) => (await Promise.all((await st.list()).blobs.map((b) => st.get(b.key, { type: "json" })))).filter(Boolean);
+
+  if (route === "resources") {
+    if (!mayUse) return json({ error: "Accès requis." }, 403);
+    return json((await readAll(resMeta)).sort((a, b) => b.createdAt - a.createdAt).map((r) => ({
+      id: r.id, title: r.title, level: r.level, type: r.type, filename: r.filename || null, locked: !mayLevel(r.level) })));
+  }
+  if (route === "resource") {
+    const id = url.searchParams.get("id");
+    const r = okId(id) && (await resMeta.get(id, { type: "json" }));
+    if (!r) return json({ error: "introuvable" }, 404);
+    if (!mayLevel(r.level)) return json({ error: "Licence complète requise." }, 403);
+    if (r.type === "link") return new Response(null, { status: 302, headers: { location: r.url } });
+    const buf = await resFiles.get(id, { type: "arrayBuffer" });
+    if (!buf) return json({ error: "Fichier manquant." }, 404);
+    return new Response(buf, { headers: { "content-type": r.mime || "application/octet-stream", "x-content-type-options": "nosniff",
+      "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(r.filename || "fichier")}` } });
+  }
+
+  if (route === "threads") {
+    if (!mayUse) return json({ error: "Accès requis." }, 403);
+    return json((await readAll(threads)).filter(visible).sort((a, b) => b.updatedAt - a.updatedAt).map((t) => ({
+      id: t.id, title: t.title, authorName: t.authorName, status: t.status, private: t.private, replies: t.replies.length,
+      updatedAt: t.updatedAt, mine: t.authorId === s.id, answered: t.replies.some((r) => r.isAdmin) })));
+  }
+  if (route === "thread") {
+    const t = mayUse && okId(url.searchParams.get("id")) && (await threads.get(url.searchParams.get("id"), { type: "json" }));
+    if (!t || !visible(t)) return json({ error: "introuvable" }, 404);
+    return json({ ...t, authorId: undefined, mine: t.authorId === s.id, replies: t.replies.map((r) => ({ ...r, authorId: undefined })) });
+  }
+  if (route === "thread-new" && req.method === "POST") {
+    if (!mayUse) return json({ error: "Accès requis." }, 403);
+    if (Date.now() - (user.lastPost || 0) < 15000) return json({ error: "Attends quelques secondes avant de reposter." }, 429);
+    const title = String(body.title || "").trim().slice(0, 120), text = String(body.body || "").trim().slice(0, 2000);
+    if (!title || !text) return json({ error: "Le titre et le message sont obligatoires." }, 400);
+    const t = { id: newId(), authorId: s.id, authorName: s.name, title, body: text, private: !!body.private,
+      status: "open", createdAt: Date.now(), updatedAt: Date.now(), replies: [] };
+    await threads.setJSON(t.id, t); user.lastPost = Date.now(); await save();
+    if (process.env.DISCORD_WEBHOOK_URL) fetch(process.env.DISCORD_WEBHOOK_URL, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ content: `Nouvelle question de ${s.name} : ${title.slice(0, 100)}\n${url.origin}/support.html`, allowed_mentions: { parse: [] } }) }).catch(() => {});
+    return json({ id: t.id });
+  }
+  if (["thread-reply", "thread-status", "thread-delete"].includes(route) && req.method === "POST") {
+    const t = mayUse && okId(body.id) && (await threads.get(body.id, { type: "json" }));
+    if (!t || !visible(t)) return json({ error: "introuvable" }, 404);
+    if (route === "thread-delete") {
+      if (!isAdmin) return json({ error: "Accès refusé." }, 403);
+      await threads.delete(t.id); return json({ ok: true });
+    }
+    if (route === "thread-status") {
+      if (!isAdmin && t.authorId !== s.id) return json({ error: "Accès refusé." }, 403);
+      t.status = body.status === "resolved" ? "resolved" : "open";
+    } else {
+      const text = String(body.body || "").trim().slice(0, 2000);
+      if (!text || t.replies.length >= 200) return json({ error: "Message vide ou fil complet." }, 400);
+      t.replies.push({ id: newId(), authorName: isAdmin ? "HAXX" : s.name, isAdmin, body: text, createdAt: Date.now() });
+      if (!isAdmin) t.status = "open";
+    }
+    t.updatedAt = Date.now(); await threads.setJSON(t.id, t); return json({ ok: true });
+  }
+
   if (route.startsWith("admin/")) {
     if (!isAdmin) return json({ error: "Accès refusé." }, 403);
     const all = async (store) => Promise.all((await store.list()).blobs.map(async (b) => ({ key: b.key, ...(await store.get(b.key, { type: "json" })) })));
@@ -115,6 +184,26 @@ export default async (req) => {
       const lvl = body.level === "free" ? "free" : "paid", made = [];
       for (let i = 0; i < n; i++) { const code = newCode(); await codes.setJSON(code, { level: lvl, createdAt: Date.now(), usedBy: null }); made.push(code); }
       return json({ codes: made });
+    }
+    if (route === "admin/resource-add") {
+      const title = String(body.title || "").trim().slice(0, 100);
+      if (!title) return json({ error: "Titre obligatoire." }, 400);
+      const id = newId(), meta = { id, title, level: body.level === "free" ? "free" : "paid", createdAt: Date.now() };
+      if (body.type === "link") {
+        if (!/^https:\/\//.test(String(body.url || ""))) return json({ error: "Le lien doit commencer par https://" }, 400);
+        Object.assign(meta, { type: "link", url: String(body.url) });
+      } else {
+        const buf = Buffer.from(String(body.data || ""), "base64");
+        if (!buf.length || buf.length > 4 * 1024 * 1024) return json({ error: "Fichier vide ou trop lourd (4 Mo max)." }, 400);
+        await resFiles.set(id, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+        Object.assign(meta, { type: "file", filename: String(body.name || "fichier").replace(/[\r\n"]/g, "").slice(0, 150),
+          mime: String(body.mime || "application/octet-stream").slice(0, 100) });
+      }
+      await resMeta.setJSON(id, meta); return json({ ok: true });
+    }
+    if (route === "admin/resource-delete") {
+      if (!okId(body.id)) return json({ error: "introuvable" }, 404);
+      await resMeta.delete(body.id); await resFiles.delete(body.id); return json({ ok: true });
     }
     if (route === "admin/code-delete") { await codes.delete(String(body.code || "").toUpperCase()); return json({ ok: true }); }
     if (route === "admin/set-level") {

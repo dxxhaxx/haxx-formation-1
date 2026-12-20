@@ -35,6 +35,15 @@ pre{white-space:pre-wrap;margin:.75rem 0 0;color:#C4B5FD}
   <button class="btn" id="setl">Enregistrer</button></div>
   <small>Crée l’utilisateur s’il n’existe pas encore. Discord : Paramètres, Avancés, Mode développeur, puis clic droit sur un profil, Copier l’identifiant.</small></section>
 
+<h2>Ressources téléchargeables</h2>
+<section class="card"><div class="row">
+  <input id="rt" placeholder="Titre de la ressource" style="flex:1;min-width:200px">
+  <select id="rl"><option value="paid">Licence complète</option><option value="free">Gratuit</option></select>
+  <select id="rk"><option value="file">Fichier</option><option value="link">Lien externe</option></select></div>
+  <div class="row" style="margin-top:.5rem"><input id="rf" type="file" style="flex:1"><input id="ru" placeholder="https://..." style="flex:1;min-width:200px" hidden>
+  <button class="btn" id="radd">Ajouter</button></div>
+  <small>Fichier : 4 Mo maximum. Pour un gros fichier, mets-le sur Drive ou Dropbox et utilise « Lien externe ».</small></section>
+<section class="card scroll"><table id="rt2"></table></section>
 <h2>Utilisateurs</h2><section class="card scroll"><table id="ut"></table></section>
 <h2>Codes</h2><section class="card scroll"><table id="ct"></table></section>
 </div>
@@ -50,9 +59,26 @@ function table(el, head, rows) {
   rows.forEach((r) => { const row = document.createElement("tr"); r.forEach((c) => { const td = document.createElement("td"); c instanceof Node ? td.append(c) : (td.textContent = c); row.append(td); }); b.append(row); });
   el.replaceChildren(t, b);
 }
+const toB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(f); });
+$("rk").onchange = () => { $("rf").hidden = $("rk").value === "link"; $("ru").hidden = $("rk").value !== "link"; };
+$("radd").onclick = async () => {
+  try {
+    const f = $("rf").files[0], link = $("rk").value === "link";
+    if (!link && !f) throw new Error("Choisis un fichier.");
+    if (!link && f.size > 4 * 1024 * 1024) throw new Error("Fichier trop lourd (4 Mo max).");
+    await call("admin/resource-add", { title: $("rt").value, level: $("rl").value, type: link ? "link" : "file",
+      url: $("ru").value.trim(), name: f && f.name, mime: f && f.type, data: link ? "" : await toB64(f) });
+    $("err").textContent = ""; $("rt").value = ""; $("rf").value = ""; $("ru").value = ""; load();
+  } catch (e) { $("err").textContent = e.message; }
+};
 async function load() {
   try {
-    const [u, c] = await Promise.all([call("admin/users"), call("admin/codes")]);
+    const [u, c, rs] = await Promise.all([call("admin/users"), call("admin/codes"), call("resources")]);
+    table($("rt2"), ["Titre", "Type", "Accès", ""], rs.map((x) => {
+      const del = document.createElement("button"); del.className = "btn alt sm"; del.textContent = "Supprimer";
+      del.onclick = async () => { await call("admin/resource-delete", { id: x.id }); load(); };
+      return [x.title, x.type === "link" ? "Lien" : "Fichier", LV[x.level], del];
+    }));
     table($("ut"), ["Pseudo", "Identifiant", "Accès", "Leçons faites", "Dernière visite"],
       u.map((x) => [x.name, x.id, LV[x.level] || "Aucun", String(x.done), date(x.lastSeen)]));
     table($("ct"), ["Code", "Type", "Statut", "Utilisé par", ""], c.map((x) => {

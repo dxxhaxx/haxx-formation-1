@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support | HAXX</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem}
+.card{background:var(--paper);border:1px solid var(--line);padding:1.25rem;margin-top:1rem}
+.item{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--board);padding:.9rem 1rem;margin-top:.5rem}
+.tag{font-size:.9rem;color:#A59FBF}
+.ok{color:#C4B5FD}
+textarea{width:100%;min-height:110px;padding:.8rem;font:inherit;border:1px solid #8a999d;border-radius:4px;background:#1B1730;color:var(--ink);margin:.5rem 0;resize:vertical}
+input[type=text]{width:100%}
+.reply{border-top:1px solid var(--line);padding:.8rem 0;white-space:pre-wrap}
+.reply.admin strong{color:#C4B5FD}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+[hidden]{display:none!important}
+</style></head>
+<body><div class="wrap">
+<header><h1 style="font-size:1.8rem">Support élèves</h1><a class="btn alt" href="/formation.html">Retour</a></header>
+
+<section id="listView">
+  <section class="card"><strong>Poser une question</strong>
+    <input type="text" id="nt" placeholder="Titre (ex : mon écran reste noir après remplacement)" maxlength="120" style="margin-top:.5rem">
+    <textarea id="nb" placeholder="Explique le problème : modèle du téléphone, ce que tu as fait, ce que tu vois." maxlength="2000"></textarea>
+    <div class="row"><label><input type="checkbox" id="np"> Question privée (visible seulement par toi et HAXX)</label>
+    <button class="btn" id="send">Envoyer</button></div><p id="msg" class="ok" role="status"></p></section>
+  <h2 style="margin-top:2rem">Questions</h2><div id="threads"></div>
+</section>
+
+<section id="detail" hidden>
+  <button class="btn alt" id="back" style="margin-top:1rem">← Toutes les questions</button>
+  <article class="card"><h2 id="dt"></h2><p class="tag" id="dm"></p><p id="db" style="white-space:pre-wrap"></p>
+    <div class="row"><button class="btn alt" id="stat"></button><button class="btn alt" id="del" hidden>Supprimer</button></div></article>
+  <div id="replies"></div>
+  <section class="card"><textarea id="rb" placeholder="Ta réponse" maxlength="2000"></textarea><button class="btn" id="rsend">Répondre</button><p id="rmsg" class="ok" role="status"></p></section>
+</section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const h = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const post = async (p, b) => { const r = await fetch("/api/" + p, { method: "POST", body: JSON.stringify(b) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Erreur"); return d; };
+const when = (t) => new Date(t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+let me, openId;
+
+async function loadList() {
+  const ts = await (await fetch("/api/threads")).json(), box = $("threads");
+  box.replaceChildren(); if (!ts.length) box.append(h("p", "tag", "Aucune question pour l’instant. Sois le premier à en poser une."));
+  ts.forEach((t) => {
+    const b = h("button", "item"); b.append(h("strong", null, t.title));
+    const meta = [t.authorName, t.replies + " réponse(s)", t.answered ? "Réponse de HAXX" : null, t.status === "resolved" ? "Résolu ✓" : null, t.private ? "Privée" : null].filter(Boolean).join(" · ");
+    b.append(h("div", "tag", meta)); b.onclick = () => openThread(t.id); box.append(b);
+  });
+}
+async function openThread(id) {
+  const r = await fetch("/api/thread?id=" + encodeURIComponent(id)); if (!r.ok) return;
+  const t = await r.json(); openId = id;
+  $("listView").hidden = true; $("detail").hidden = false;
+  $("dt").textContent = t.title; $("dm").textContent = t.authorName + " · " + when(t.createdAt) + (t.private ? " · Privée" : "") + (t.status === "resolved" ? " · Résolu ✓" : "");
+  $("db").textContent = t.body; $("stat").textContent = t.status === "resolved" ? "Rouvrir" : "Marquer comme résolu";
+  $("stat").hidden = !(me.isAdmin || t.mine); $("del").hidden = !me.isAdmin;
+  $("replies").replaceChildren(...t.replies.map((x) => { const d = h("div", "reply" + (x.isAdmin ? " admin" : "")); d.append(h("strong", null, x.authorName + (x.isAdmin ? " (formateur)" : "")), h("span", "tag", " · " + when(x.createdAt)), h("div", null, x.body)); return d; }));
+}
+$("back").onclick = () => { $("detail").hidden = true; $("listView").hidden = false; loadList(); };
+$("send").onclick = async () => {
+  try { const d = await post("thread-new", { title: $("nt").value, body: $("nb").value, private: $("np").checked });
+    $("nt").value = ""; $("nb").value = ""; $("msg").textContent = "Question envoyée."; await loadList(); openThread(d.id);
+  } catch (e) { $("msg").textContent = e.message; }
+};
+$("rsend").onclick = async () => { try { await post("thread-reply", { id: openId, body: $("rb").value }); $("rb").value = ""; $("rmsg").textContent = ""; openThread(openId); } catch (e) { $("rmsg").textContent = e.message; } };
+$("stat").onclick = async () => { const resolved = $("stat").textContent === "Rouvrir"; await post("thread-status", { id: openId, status: resolved ? "open" : "resolved" }); openThread(openId); };
+$("del").onclick = async () => { if (confirm("Supprimer cette question ?")) { await post("thread-delete", { id: openId }); $("back").onclick(); } };
+(async () => {
+  const r = await fetch("/api/me"); if (!r.ok) return location.replace("/");
+  me = await r.json(); if (!me.level && !me.isAdmin) return location.replace("/code.html");
+  loadList();
+})();
+</script></body></html>
