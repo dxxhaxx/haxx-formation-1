@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin | HAXX</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem}
+h2{margin:2rem 0 .75rem;font-size:1.4rem}
+.card{background:var(--paper);border:1px solid var(--line);padding:1.25rem;margin-top:1rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+select{padding:.8rem;font:inherit;border:1px solid #8a999d;border-radius:4px;background:#1B1730;color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--line);font-size:.95rem}
+code{font-family:ui-monospace,monospace;color:#C4B5FD}
+pre{white-space:pre-wrap;margin:.75rem 0 0;color:#C4B5FD}
+.btn.sm{padding:.4rem .8rem;font-size:.9rem}
+</style></head>
+<body><div class="wrap">
+<header><h1 style="font-size:1.8rem">Espace administrateur</h1><a class="btn alt" href="/formation.html">Retour</a></header>
+<p id="err" role="alert" style="color:#C4B5FD"></p>
+
+<h2>Générer des codes</h2>
+<section class="card"><div class="row">
+  <select id="gl"><option value="paid">Licence complète</option><option value="free">Gratuit</option></select>
+  <input id="gn" type="number" min="1" max="50" value="1" style="width:90px" aria-label="Nombre de codes">
+  <button class="btn" id="gen">Générer</button></div>
+  <pre id="made"></pre><small>Chaque code ne peut servir qu’une seule fois.</small></section>
+
+<h2>Attribuer un accès</h2>
+<section class="card"><div class="row">
+  <input id="uid" placeholder="Identifiant Discord" inputmode="numeric" style="flex:1;min-width:200px">
+  <select id="ul"><option value="paid">Licence complète</option><option value="free">Gratuit</option><option value="none">Aucun accès</option></select>
+  <button class="btn" id="setl">Enregistrer</button></div>
+  <small>Crée l’utilisateur s’il n’existe pas encore. Discord : Paramètres, Avancés, Mode développeur, puis clic droit sur un profil, Copier l’identifiant.</small></section>
+
+<h2>Utilisateurs</h2><section class="card scroll"><table id="ut"></table></section>
+<h2>Codes</h2><section class="card scroll"><table id="ct"></table></section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const call = async (p, b) => { const r = await fetch("/api/" + p, b ? { method: "POST", body: JSON.stringify(b) } : {}); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Erreur"); return d; };
+const LV = { paid: "Complète", free: "Gratuit" };
+const date = (t) => t ? new Date(t).toLocaleDateString("fr-FR") : "—";
+function table(el, head, rows) {
+  const t = document.createElement("thead"), tr = document.createElement("tr");
+  head.forEach((x) => { const th = document.createElement("th"); th.textContent = x; tr.append(th); }); t.append(tr);
+  const b = document.createElement("tbody");
+  rows.forEach((r) => { const row = document.createElement("tr"); r.forEach((c) => { const td = document.createElement("td"); c instanceof Node ? td.append(c) : (td.textContent = c); row.append(td); }); b.append(row); });
+  el.replaceChildren(t, b);
+}
+async function load() {
+  try {
+    const [u, c] = await Promise.all([call("admin/users"), call("admin/codes")]);
+    table($("ut"), ["Pseudo", "Identifiant", "Accès", "Leçons faites", "Dernière visite"],
+      u.map((x) => [x.name, x.id, LV[x.level] || "Aucun", String(x.done), date(x.lastSeen)]));
+    table($("ct"), ["Code", "Type", "Statut", "Utilisé par", ""], c.map((x) => {
+      const del = document.createElement("button"); del.className = "btn alt sm"; del.textContent = "Supprimer";
+      del.onclick = async () => { await call("admin/code-delete", { code: x.key }); load(); };
+      const code = document.createElement("code"); code.textContent = x.key;
+      return [code, LV[x.level], x.usedBy ? "Utilisé" : "Disponible", x.usedBy ? (x.usedByName || x.usedBy) : "—", del];
+    }));
+  } catch (e) { $("err").textContent = e.message + " (réservé aux administrateurs)"; }
+}
+$("gen").onclick = async () => { try { const d = await call("admin/codes", { level: $("gl").value, count: +$("gn").value }); $("made").textContent = d.codes.join("\n"); load(); } catch (e) { $("err").textContent = e.message; } };
+$("setl").onclick = async () => { try { await call("admin/set-level", { id: $("uid").value.trim(), level: $("ul").value }); $("err").textContent = ""; load(); } catch (e) { $("err").textContent = e.message; } };
+load();
+</script></body></html>
