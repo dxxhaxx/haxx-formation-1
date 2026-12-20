@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ma formation | HAXX</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+h2{margin:2rem 0 .75rem;font-size:1.6rem}
+.lesson{display:flex;justify-content:space-between;align-items:center;gap:1rem;width:100%;text-align:left;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--board);padding:.9rem 1rem;margin-bottom:.5rem;font:inherit;color:inherit;cursor:pointer}
+.lesson[aria-current=true]{border-color:var(--ink);border-left-color:var(--copper)}
+.lesson.paid{border-left-color:var(--copper)}
+.lesson:disabled{opacity:.55;cursor:not-allowed}
+.tag{font-size:.9rem;color:#43545c;white-space:nowrap}
+#viewer{background:var(--paper);border:1px solid var(--line);padding:1.5rem;margin-top:1.5rem}
+#gate{background:var(--board);color:#F2F7F5;padding:1.5rem;margin:1rem 0}
+#gate form{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.75rem}
+#gate .btn{background:var(--copper);color:var(--ink)}
+#msg{margin:.5rem 0 0;min-height:1.5rem}
+[hidden]{display:none!important}
+</style></head>
+<body><div class="wrap">
+<header><h1 style="font-size:1.8rem" id="hello">Ma formation</h1><a class="btn alt" href="/api/logout">Se déconnecter</a></header>
+<p id="resume"></p>
+<h2>Partie gratuite</h2><div id="free"></div>
+<h2>Partie complète</h2>
+<section id="gate" hidden>
+  <strong>Entre ton code d’accès pour débloquer la suite.</strong>
+  <form id="codeForm"><input id="code" placeholder="Ton code" autocomplete="off" required><button class="btn" type="submit">Débloquer</button></form>
+  <p id="msg" role="status"></p>
+</section>
+<div id="paid"></div>
+<article id="viewer" hidden><h3 id="vt"></h3><p id="vc"></p><button class="btn" id="done"></button></article>
+</div>
+<script>
+// Modifie ici le contenu : id unique, titre, texte (ou lien vidéo), free = partie gratuite.
+const LESSONS = [
+  {id:"f1", free:true,  title:"Les outils de base", text:"[Contenu ou vidéo de la leçon]"},
+  {id:"f2", free:true,  title:"Ouvrir un téléphone sans le casser", text:"[Contenu ou vidéo de la leçon]"},
+  {id:"f3", free:true,  title:"Lire les symptômes d’une panne", text:"[Contenu ou vidéo de la leçon]"},
+  {id:"p1", free:false, title:"Remplacer un écran", text:"[Contenu ou vidéo de la leçon]"},
+  {id:"p2", free:false, title:"Remplacer une batterie", text:"[Contenu ou vidéo de la leçon]"},
+  {id:"p3", free:false, title:"Connecteur de charge", text:"[Contenu ou vidéo de la leçon]"},
+  {id:"p4", free:false, title:"Micro-soudure : les bases", text:"[Contenu ou vidéo de la leçon]"},
+];
+let me, current;
+const $ = (id) => document.getElementById(id);
+const save = () => fetch("/api/progress", {method:"POST", body:JSON.stringify({done:me.done, last:me.last})});
+
+function render() {
+  for (const [box, free] of [["free", true], ["paid", false]]) {
+    $(box).replaceChildren(...LESSONS.filter(l => l.free === free).map(l => {
+      const b = document.createElement("button");
+      const locked = !l.free && !me.paid;
+      b.className = "lesson" + (l.free ? "" : " paid"); b.disabled = locked;
+      if (current === l.id) b.setAttribute("aria-current", "true");
+      const t = document.createElement("span"); t.textContent = l.title;
+      const s = document.createElement("span"); s.className = "tag";
+      s.textContent = locked ? "Verrouillé" : me.done.includes(l.id) ? "Terminé ✓" : "";
+      b.append(t, s); b.onclick = () => open(l.id); return b;
+    }));
+  }
+  $("gate").hidden = me.paid;
+  const last = LESSONS.find(l => l.id === me.last);
+  $("resume").replaceChildren();
+  if (last) { const b = document.createElement("button"); b.className = "btn"; b.textContent = "Reprendre : " + last.title; b.onclick = () => open(last.id); $("resume").append(b); }
+}
+function open(id) {
+  const l = LESSONS.find(x => x.id === id); current = id; me.last = id;
+  $("vt").textContent = l.title; $("vc").textContent = l.text; $("viewer").hidden = false;
+  $("done").textContent = me.done.includes(id) ? "Marquer comme non terminé" : "Marquer comme terminé";
+  $("viewer").scrollIntoView({behavior: "smooth"}); save(); render();
+}
+$("done").onclick = () => {
+  me.done = me.done.includes(current) ? me.done.filter(x => x !== current) : [...me.done, current];
+  $("done").textContent = me.done.includes(current) ? "Marquer comme non terminé" : "Marquer comme terminé";
+  save(); render();
+};
+$("codeForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await fetch("/api/redeem", {method:"POST", body:JSON.stringify({code:$("code").value})});
+  const d = await r.json();
+  if (r.ok) { me.paid = true; render(); } else $("msg").textContent = d.error;
+};
+fetch("/api/me").then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+  me = d; $("hello").textContent = "Salut " + d.name; render();
+}).catch(() => location.replace("/"));
+</script></body></html>

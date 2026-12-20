@@ -1,0 +1,10 @@
+:root{--mat:#E8EDEE;--ink:#13222B;--board:#0E5A4B;--copper:#C98A2E;--paper:#F8FAFA;--line:#B9C4C7;box-sizing:border-box}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--mat);color:var(--ink);font:400 1.0625rem/1.6 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,sans-serif;line-height:1.1;margin:0}
+.wrap{max-width:900px;margin:0 auto;padding:1.25rem}
+:focus-visible{outline:3px solid var(--copper);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;gap:.6rem;background:var(--board);color:#fff;text-decoration:none;font:500 1rem inherit;padding:.85rem 1.5rem;border-radius:4px;border:0;cursor:pointer}
+.btn.discord{background:#5865F2}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+input{padding:.8rem;font:inherit;border:1px solid #8a999d;border-radius:4px;background:#fff;color:var(--ink)}
