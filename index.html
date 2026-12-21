@@ -1,18 +1,92 @@
 <!DOCTYPE html>
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Formation réparation de téléphones par HAXX</title>
+<title>HAXX REPAIR | Formation réparation iPhone</title>
+<meta name="description" content="Apprends la réparation iPhone pas à pas : 14 modules, diagnostic, écrans, batteries, pratique. Module 1 gratuit, formation complète à 15 €.">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>
-main{min-height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:640px}
+.hero{min-height:88vh;display:flex;flex-direction:column;justify-content:center;max-width:680px}
 h1{font-size:clamp(2.6rem,9vw,4.5rem);letter-spacing:-.02em;margin-bottom:1rem;text-shadow:0 0 40px #7C3AED88}
-p{font-size:1.2rem;margin:0 0 2rem}
-small{display:block;margin-top:1.25rem;color:#A59FBF}
+.lead{font-size:1.25rem;margin:0 0 2rem}
+.cta{display:flex;gap:.75rem;flex-wrap:wrap}
+small.n{display:block;margin-top:1.25rem;color:#A59FBF}
+section{padding:2.5rem 0}
+h2{font-size:clamp(1.6rem,4vw,2.3rem);margin-bottom:1.25rem}
+.mods{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:.5rem}
+.mods li{background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--board);padding:.7rem 1rem}
+.mods li.free{border-left-color:var(--copper)}
+.mods b{color:var(--copper);font-weight:500;font-size:.9rem;display:block}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}
+.plan{background:var(--paper);border:1px solid var(--line);padding:1.5rem}
+.plan.main{border-color:var(--board);box-shadow:0 0 36px #7C3AED44}
+.plan .price{font:700 2.6rem "Bricolage Grotesque",sans-serif;margin:.4rem 0 1rem}
+.plan ul{margin:0 0 1.5rem;padding-left:1.1rem}
+.plan li{margin:.35rem 0}
+ol.steps{margin:0;padding-left:1.2rem;font-size:1.1rem}
+ol.steps li{margin:.7rem 0}
+footer{padding:2rem 0 3rem;color:#A59FBF;font-size:.95rem}
 </style></head>
-<body><main class="wrap">
-  <h1>Salut, moi c’est HAXX.</h1>
-  <p>Ici tu apprends à réparer les téléphones, à ton rythme. Connecte-toi avec Discord : on retient où tu t’es arrêté.</p>
-  <div><a class="btn discord" href="/api/login">Se connecter avec Discord</a></div>
-  <small>On récupère uniquement ton pseudo Discord. Aucun mot de passe à créer.</small>
-</main></body></html>
+<body><div class="wrap">
+<header class="hero">
+  <h1>Apprends la réparation iPhone.</h1>
+  <p class="lead">Je suis HAXX. Dans cette formation, tu apprends le diagnostic, les écrans, les batteries et la pratique, étape par étape et à ton rythme. Le premier module est gratuit pour que tu juges par toi-même.</p>
+  <div class="cta">
+    <a class="btn discord" href="/api/login">Commencer gratuitement avec Discord</a>
+    <a class="btn alt" href="#offre">Voir l’offre complète</a>
+  </div>
+  <small class="n">Connexion avec Discord, aucun mot de passe à créer. Ta progression est sauvegardée.</small>
+</header>
+
+<section id="programme">
+  <h2>Au programme : 14 modules</h2>
+  <ul class="mods">
+    <li class="free"><b>GRATUIT</b>Introduction à la réparation iPhone</li>
+    <li>Les générations d’iPhone</li>
+    <li>Les composants internes d’un iPhone</li>
+    <li>Le matériel et les équipements du réparateur</li>
+    <li>Acheter des iPhone à réparer</li>
+    <li>Les pannes courantes sur iPhone</li>
+    <li>Le diagnostic professionnel</li>
+    <li>Les écrans d’iPhone</li>
+    <li>Les batteries d’iPhone</li>
+    <li>Les autres composants et leurs pannes</li>
+    <li>Méthodes et bonnes pratiques de réparation</li>
+    <li>Remontage et contrôles après réparation</li>
+    <li>Rentabilité et gestion d’une activité</li>
+    <li>Mise en pratique et études de cas</li>
+  </ul>
+</section>
+
+<section id="offre">
+  <h2>Choisis ton accès</h2>
+  <div class="plans">
+    <div class="plan">
+      <strong>Découverte</strong><div class="price">0 €</div>
+      <ul><li>Module 1 complet</li><li>Progression sauvegardée</li><li>Espace questions</li></ul>
+      <a class="btn alt" href="/api/login">Essayer gratuitement</a>
+    </div>
+    <div class="plan main">
+      <strong>Formation complète</strong><div class="price">15 €</div>
+      <ul><li>Les 14 modules, plus de 50 leçons</li><li>Ressources à télécharger</li><li>Support : pose tes questions</li><li>Suivi de ta progression et badges</li></ul>
+      <!-- REMPLACE le lien ci-dessous par TON lien PayPal.me (ex : https://paypal.me/tonpseudo/15) -->
+      <a class="btn" href="https://paypal.me/TON-PSEUDO/15" rel="noopener">Acheter avec PayPal</a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Comment ça marche</h2>
+  <ol class="steps">
+    <li>Connecte-toi avec Discord et teste le module 1.</li>
+    <li>Paye 15 € avec PayPal.</li>
+    <li>Envoie ta preuve de paiement à HAXX sur Discord : tu reçois ton code d’accès.</li>
+    <li>Entre ton code sur le site : toute la formation s’ouvre.</li>
+  </ol>
+  <p style="margin-top:1.5rem">
+    <!-- REMPLACE par ton lien d'invitation Discord -->
+    <a class="btn alt" href="https://discord.gg/TON-INVITATION" rel="noopener">Rejoindre le Discord de HAXX</a></p>
+</section>
+
+<footer>© 2026 HAXX REPAIR. Formation indépendante, non affiliée à Apple.</footer>
+</div></body></html>
